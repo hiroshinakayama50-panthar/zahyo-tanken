@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d78cc">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ざひょう">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>ざひょう たんけん</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a children's treasure-map game, bright and friendly
+   IDEA a printed treasure map on grid paper with a star as the fixed landmark
+   PICTURE the 11x11 map board itself, star origin, flag start, cat and chest sprites
+   COLOUR sea blue band, sand paper board, coral trail, sun-yellow star
+   TYPE M PLUS Rounded 1c for everything
+   LAYOUT laptop: board left, question card right; phone: question card, then board */
+:root{color-scheme:light dark;--bg:light-dark(#e6f2ff,#0a1624);--sea:light-dark(#1d78cc,#0f3256);--paper:light-dark(#fff5d9,#1c2b3c);--line:light-dark(#dcc48a,#33475e);--axis:light-dark(#f6dc8a,#3b3f2c);--ink:light-dark(#18283a,#eef3fa);--muted:light-dark(#4f6075,#a9b8c9);--card:light-dark(#ffffff,#132233);--coral:#ff5a3c;--ok:light-dark(#178a4a,#52d48f);--okbg:light-dark(#e3f7ea,#12351f);--ngbg:light-dark(#ffe9e3,#3a1a14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;font-weight:500;overflow-x:clip}
+button{font:inherit;color:inherit}
+rt{font-size:11px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--sea);color:#fff;padding:18px max(4vw,16px) 14px}
+.top h1{margin:0;font-size:clamp(28px,6vw,40px);line-height:1.05;font-weight:800;letter-spacing:-.01em}
+.top p{margin:6px 0 12px;font-size:15px;color:#e4f1ff}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tab{min-height:44px;padding:6px 14px;border-radius:22px;border:2px solid #ffffff88;background:transparent;color:#fff;cursor:pointer;font-size:15px}
+.tab[aria-current=true]{background:#fff;color:#0f4f8f;border-color:#fff;font-weight:800}
+.tab:focus-visible,.cell:focus-visible,.btn:focus-visible,.opt:focus-visible{outline:3px solid #ffc21a;outline-offset:2px}
+.stars{margin-left:auto;font-size:16px;font-weight:800;white-space:nowrap;display:flex;align-items:center;gap:4px}
+.stars svg{width:24px;height:24px}
+</style>
+<header class="top">
+<h1>ざひょう たんけん</h1>
+<p>ほし（<ruby>原点<rt>げんてん</rt></ruby>）は ずっと うごかない めじるし。はた（<ruby>始点<rt>してん</rt></ruby>）は スタートする ばしょ。</p>
+<div class="tabs" id="tabs"></div>
+</header>
+
+<style>
+.play{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);padding:clamp(16px,3vw,32px) max(4vw,16px);max-width:1100px;margin:0 auto;align-items:start}
+.bwrap{display:grid;grid-template-columns:26px minmax(0,1fr) 24px;grid-template-rows:26px auto 24px;width:min(100%,520px);margin:0 auto}
+.axn{display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:var(--coral)}
+.reset{min-height:44px;padding:6px 14px;border-radius:22px;border:2px solid #ffc21a;background:#ffc21a;color:#3a2600;cursor:pointer;font-size:15px;font-weight:800;white-space:nowrap}
+.reset.warn{background:var(--coral);border-color:var(--coral);color:#fff}
+.reset:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.ylab{display:grid;grid-template-rows:repeat(11,1fr);padding:2px 0}
+.xlab{display:grid;grid-template-columns:repeat(11,1fr);padding:0 2px}
+.lab{display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.lab.z{color:var(--ink);font-weight:800}
+.board{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:1px;background:var(--line);border:2px solid var(--line);border-radius:6px;overflow:hidden}
+.cell{position:relative;aspect-ratio:1;border:0;padding:0;background:var(--paper);cursor:default}
+.cell.can{cursor:pointer}
+.cell.can:hover{background:color-mix(in srgb,var(--sea) 18%,var(--paper))}
+.cell.ax{background:var(--axis)}
+.cell.tr{background:color-mix(in srgb,var(--coral) 40%,var(--paper))}
+.cell.good{box-shadow:inset 0 0 0 3px var(--ok)}
+.cell svg{position:absolute;left:8%;top:8%;width:84%;height:84%;pointer-events:none}
+.cell svg.mini{left:1%;top:1%;width:48%;height:48%}
+.cell .x{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--coral);font-weight:800;font-size:clamp(16px,4vw,24px)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin-top:10px;font-size:14px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:4px}
+.legend svg{width:22px;height:22px}
+</style>
+<main class="play">
+<section aria-label="ちず">
+<div class="bwrap">
+<div class="axn" aria-label="たてじく Y">Y</div><div></div><div></div>
+<div class="ylab" id="ylab"></div>
+<div class="board" id="board" role="grid" aria-label="ざひょうの ちず"></div>
+<div></div>
+<div></div>
+<div class="xlab" id="xlab"></div>
+<div class="axn" aria-label="よこじく X">X</div>
+</div>
+<div class="legend" id="legend"></div>
+</section>
+
+<style>
+.card{background:var(--card);border-radius:16px;padding:clamp(16px,2.5vw,24px);border:2px solid color-mix(in srgb,var(--sea) 25%,transparent)}
+.qno{font-size:14px;color:var(--muted);margin:0 0 4px}
+.prompt{font-size:18px;line-height:1.55;margin:0 0 12px}
+.big{display:block;font-size:clamp(32px,7vw,44px);font-weight:800;line-height:1.1;margin:6px 0;color:var(--sea);white-space:nowrap}
+:root[data-theme=dark] .big{color:#7cc0ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .big{color:#7cc0ff}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.chip{background:color-mix(in srgb,var(--coral) 16%,var(--card));border:2px solid var(--coral);border-radius:10px;padding:4px 12px;font-weight:800;font-size:17px;white-space:nowrap}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 12px}
+.opt{min-height:56px;border-radius:12px;border:2px solid var(--sea);background:var(--card);font-size:22px;font-weight:800;cursor:pointer;white-space:nowrap}
+.opt:hover{background:color-mix(in srgb,var(--sea) 12%,var(--card))}
+.opt:disabled{opacity:.4;cursor:default;text-decoration:line-through}
+.opt.right{background:var(--okbg);border-color:var(--ok);opacity:1;text-decoration:none}
+.fb{border-radius:12px;padding:12px 14px;font-size:16px;margin:0 0 12px}
+.fb:empty{display:none}
+.fb.ok{background:var(--okbg)}
+.fb.ng{background:var(--ngbg)}
+.fb b{font-weight:800}
+.btn{min-height:48px;padding:8px 20px;border-radius:24px;border:0;background:var(--coral);color:#fff;font-weight:800;font-size:17px;cursor:pointer}
+.btn.sub{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.prog{display:flex;gap:6px;margin-top:16px}
+.prog i{flex:1;height:8px;border-radius:4px;background:color-mix(in srgb,var(--sea) 18%,transparent)}
+.prog i.d{background:var(--sea)}
+.clear{text-align:center}
+.clear .sbig{display:flex;justify-content:center;gap:4px;margin:8px 0}
+.clear .sbig svg{width:40px;height:40px}
+.clear .sbig svg.off{opacity:.2}
+@media(max-width:760px){.play{grid-template-columns:minmax(0,1fr)}.play>aside{order:-1}.top p{font-size:14px}}
+</style>
+<aside class="card" id="panel" aria-live="polite"></aside>
+</main>
+<footer id="ver" style="text-align:center;font-size:13px;color:var(--muted);padding:8px 16px calc(16px + env(safe-area-inset-bottom,0px))"></footer>
+
+<script>
+{
+const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill="#ffc21a" stroke="#a87300" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+const CAT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 5 3l4.5 3.5h5L19 3l1 6c1.2 1.6 1.6 3.3 1.6 5 0 4.4-4.3 7.5-9.6 7.5S2.4 18.4 2.4 14c0-1.7.4-3.4 1.6-5z" fill="#ff8a3d" stroke="#7a330a" stroke-width="1"/><path d="M6 6.5 6.5 4.6 8 5.8zM18 6.5l-.5-1.9L16 5.8z" fill="#ffc6a0"/><circle cx="9" cy="13" r="1.4" fill="#2a1a10"/><circle cx="15" cy="13" r="1.4" fill="#2a1a10"/><path d="M11 15.4h2l-1 1z" fill="#c2185b"/><path d="M9.6 17.8c1.4.8 3.4.8 4.8 0" stroke="#2a1a10" stroke-width=".9" fill="none" stroke-linecap="round"/></svg>';
+const FLAG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v19" stroke="#444" stroke-width="2" stroke-linecap="round"/><path d="M7 4h12l-3.2 4L19 12H7z" fill="#22b35e" stroke="#0f6b36" stroke-width="1"/></svg>';
+const CHEST='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10" width="18" height="10" rx="1.5" fill="#b8692e" stroke="#5a2e0e"/><path d="M3 10c0-4 3-6 9-6s9 2 9 6z" fill="#de8f45" stroke="#5a2e0e"/><rect x="3" y="9.4" width="18" height="2.2" fill="#ffc21a"/><rect x="10.5" y="11" width="3" height="4" rx=".6" fill="#ffc21a" stroke="#7a5200" stroke-width=".6"/></svg>';
+const STAGES=[
+ {name:'1 どこに いる？',sub:'ほしから かぞえて ねこの ざひょうを えらぼう'},
+ {name:'2 ざひょうへ いこう',sub:'ざひょうの マスを タップしよう'},
+ {name:'3 はたから すすもう',sub:'はた（始点）から めいれいどおりに すすもう'},
+ {name:'4 はたは どこ？',sub:'たからに つく 始点を さがそう'}];
+const APP_VERSION='v1.0';   // GitHubでリリースするごとに繰り上げる
+const QN=5,N=5;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const st={stage:0,q:0,score:[0,0,0,0],cur:null,done:false,tries:0,prevD:null,wrong:[],trail:[],cat:null,clear:false};
+const $=id=>document.getElementById(id);
+const r=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const sg=n=>n<0?'−'+(-n):String(n);
+const fmt=(p)=>'('+sg(p[0])+', '+sg(p[1])+')';
+const inR=(p,lo=-N)=>p[0]>=lo&&p[0]<=N&&p[1]>=lo&&p[1]<=N;
+const eq=(a,b)=>a&&b&&a[0]===b[0]&&a[1]===b[1];
+const dirs=(x,y,verb)=>{const a=[];if(x>0)a.push('みぎ'+verb+x);if(x<0)a.push('ひだり'+verb+(-x));if(y>0)a.push('うえ'+verb+y);if(y<0)a.push('した'+verb+(-y));return a};
+const dirText=p=>dirs(p[0],p[1],'に ').join('、')||'おなじ ところ';
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=r(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+const genD=()=>{let d;do{d=[r(-3,3),r(-3,3)]}while(Math.abs(d[0])+Math.abs(d[1])<2);return d};
+
+function gen(){
+ const s=st.stage,q=st.q;st.done=false;st.tries=0;st.wrong=[];st.trail=[];
+ if(s===0){
+  let p;do{p=[r(0,5),r(0,5)]}while(p[0]+p[1]===0);
+  const cand=[[p[1],p[0]],[p[0]+1,p[1]],[p[0]-1,p[1]],[p[0],p[1]+1],[p[0],p[1]-1],[p[0]+1,p[1]+1]].filter(c=>inR(c,0)&&!eq(c,p));
+  const pick=[];for(const c of cand){if(!pick.some(x=>eq(x,c)))pick.push(c);if(pick.length===1&&!eq(cand[0],[p[1],p[0]]))break}
+  const rest=shuffle(cand.filter(c=>!pick.some(x=>eq(x,c))));
+  while(pick.length<2&&rest.length)pick.push(rest.shift());
+  st.cur={type:'pick',ans:p,from:[0,0],to:p,opts:shuffle([p,...pick.slice(0,2)]),catAt:p,move:false};
+  st.cat=p;
+ }else if(s===1){
+  let t;do{t=q<2?[r(1,5),r(1,5)]:[r(-5,5),r(-5,5)]}while(q>=2&&t[0]>=0&&t[1]>=0||eq(t,[0,0]));
+  st.cur={type:'tap',ans:t,from:[0,0],to:t,move:true};st.cat=[0,0];
+ }else if(s===2){
+  const d=(q===1&&st.prevD)?st.prevD:genD();st.prevD=d;
+  let a;do{a=[r(-5,5),r(-5,5)]}while(!inR([a[0]+d[0],a[1]+d[1]])||eq(a,[0,0])||(q===1&&st.cur&&eq(a,st.cur.start)));
+  const e=[a[0]+d[0],a[1]+d[1]];
+  st.cur={type:'tap',ans:e,start:a,d,from:a,to:e,move:true};st.cat=a;
+ }else{
+  const d=genD();let g,a;do{g=[r(-5,5),r(-5,5)];a=[g[0]-d[0],g[1]-d[1]]}while(!inR(a)||eq(a,[0,0])||eq(g,[0,0]));
+  st.cur={type:'tap',ans:a,goal:g,d,from:a,to:g,move:true,hideStart:true};st.cat=null;
+ }
+}
+
+function path(a,b){const out=[a.slice()];let x=a[0],y=a[1];while(x!==b[0]){x+=Math.sign(b[0]-x);out.push([x,y])}while(y!==b[1]){y+=Math.sign(b[1]-y);out.push([x,y])}return out}
+
+function drawBoard(){
+ const c=st.cur,can=c&&c.type==='tap'&&!st.done;let h='';
+ for(let y=N;y>=-N;y--)for(let x=-N;x<=N;x++){
+  const p=[x,y],cls=['cell'];
+  if(x===0||y===0)cls.push('ax');
+  if(st.trail.some(t=>eq(t,p)))cls.push('tr');
+  if(st.done&&eq(c.ans,p))cls.push('good');
+  if(can)cls.push('can');
+  const showStart=c.start&&(!c.hideStart||st.done)||(c.hideStart&&st.done&&eq(c.ans,p));
+  const hasCat=st.cat&&eq(st.cat,p);
+  let marks=[];
+  if(x===0&&y===0)marks.push(STAR);
+  if(c.start&&eq(c.start,p))marks.push(FLAG);
+  if(c.hideStart&&st.done&&eq(c.ans,p))marks.push(FLAG);
+  if(c.goal&&eq(c.goal,p))marks.push(CHEST);
+  let inner=hasCat?marks.map(m=>m.replace('<svg ','<svg class="mini" ')).join('')+CAT:marks.join('');
+  if(st.wrong.some(w=>eq(w,p)))inner+='<span class="x" aria-hidden="true">×</span>';
+  h+=`<button class="${cls.join(' ')}" data-x="${x}" data-y="${y}" aria-label="${fmt(p)}" ${can?'':'tabindex="-1"'}>${inner}</button>`;
+ }
+ $('board').innerHTML=h;
+}
+
+function drawPanel(){
+ const c=st.cur,s=st.stage,P=$('panel');
+ if(st.clear){
+  const n=st.score[s];
+  P.innerHTML=`<div class="clear"><p class="qno">${STAGES[s].name}</p><p class="prompt" style="font-size:24px;font-weight:800;margin:0">ステージ クリア！</p>
+  <div class="sbig">${Array.from({length:QN},(_,i)=>STAR.replace('<svg ',i<n?'<svg ':'<svg class="off" ')).join('')}</div>
+  <p class="prompt">${n===QN?'ぜんぶ 1かいで せいかい！すごい！':n>=3?'よく できました！':'もういちど やると もっと わかるよ'}</p>
+  <div class="row" style="justify-content:center">${s<3?'<button class="btn" id="nextStage">つぎの ステージへ</button>':''}<button class="btn sub" id="again">もういちど</button></div></div>`;
+  return;
+ }
+ let q='';
+ if(s===0)q=`ねこは どこに いる？<br>ほしから <b>よこ（X）</b>、それから <b>たて（Y）</b> に かぞえてね。`;
+ if(s===1)q=`この ざひょうの マスを タップしよう。<span class="big">${fmt(c.ans)}</span><span style="font-size:15px;color:var(--muted)">（X, Y）の じゅんばんだよ</span>`;
+ if(s===2)q=`はた（始点）は <b>${fmt(c.start)}</b>。<br>めいれいの とおりに すすむと、ねこは どこに つく？`;
+ if(s===3)q=`たからばこに つくには、はた（始点）を どこに おけば いい？`;
+ const chips=c.d?`<div class="chips">${dirs(c.d[0],c.d[1],'へ ').map(t=>`<span class="chip">${t}</span>`).join('')}</div>`:'';
+ const opts=c.type==='pick'?`<div class="opts">${c.opts.map((o,i)=>`<button class="opt${st.done&&eq(o,c.ans)?' right':''}" data-i="${i}" ${st.done||st.wrong.some(w=>eq(w,o))?'disabled':''}>${fmt(o)}</button>`).join('')}</div>`:'';
+ P.innerHTML=`<p class="qno">${STAGES[s].name} ・ ${st.q+1} / ${QN}もんめ</p>
+ <p class="prompt">${q}</p>${chips}${opts}
+ ${c.type==='tap'&&!st.done?'<p class="qno" style="margin-bottom:12px">ちずの マスを タップしてね</p>':''}
+ <div class="fb ${st.fbk||''}" id="fb">${st.fb||''}</div>
+ ${st.done?'<div class="row"><button class="btn" id="next">'+(st.q+1<QN?'つぎへ':'けっかを みる')+'</button></div>':''}
+ <div class="prog">${Array.from({length:QN},(_,i)=>`<i class="${i<st.q+(st.done?1:0)?'d':''}"></i>`).join('')}</div>`;
+}
+
+function drawTop(){
+ const total=st.score.reduce((a,b)=>a+b,0);
+ $('tabs').innerHTML=STAGES.map((g,i)=>`<button class="tab" data-s="${i}" aria-current="${i===st.stage}">${g.name}</button>`).join('')+`<button class="reset${st.armed?' warn':''}" id="reset">${st.armed?'もういちど おすと リセット':'さいしょから'}</button><span class="stars">${STAR}<span>${total} / ${QN*4}</span></span>`;
+}
+
+function render(){drawTop();drawBoard();drawPanel()}
+
+function hint(){
+ const c=st.cur,s=st.stage;
+ if(s===0)return 'ほしから まず よこ（X）に なんマス？ つぎに たて（Y）に なんマス？';
+ if(s===1)return (c.ans[0]<0||c.ans[1]<0)?'マイナスは ほしより <b>ひだり</b> と <b>した</b> だよ。まず よこ（X）、それから たて（Y）。':'まず よこ（X）に かぞえて、それから たて（Y）だよ。';
+ if(s===2)return '<b>はたから</b> かぞえてね。ほしからじゃ ないよ！';
+ return 'たからから めいれいを <b>ぎゃく</b>に たどってみよう（みぎ↔ひだり、うえ↔した）。';
+}
+function explain(){
+ const c=st.cur,s=st.stage;
+ if(s===0)return `ほしから ${dirText(c.ans)}。だから <b>${fmt(c.ans)}</b>。`;
+ if(s===1)return `<b>${fmt(c.ans)}</b> は、ほしから ${dirText(c.ans)} の ところ。`;
+ if(s===2)return `はた ${fmt(c.start)} から ${dirs(c.d[0],c.d[1],'へ ').join('、')} すすむと <b>${fmt(c.ans)}</b>。`+(st.q===1?'<br>さっきと <b>おなじ めいれい</b>なのに、始点が ちがうから つく ばしょも ちがうね！':'');
+ return `始点は <b>${fmt(c.ans)}</b>。そこから ${dirs(c.d[0],c.d[1],'へ ').join('、')} すすむと たからに とどくよ。`;
+}
+
+function finish(ok){
+ st.done=true;
+ st.fbk=ok?'ok':'ng';
+ st.fb=(ok?(st.tries===0?'<b>せいかい！</b> ':'<b>せいかい！</b> '):'<b>ざんねん。こたえは ここ。</b> ')+explain();
+ const c=st.cur,pts=path(c.from,c.to);
+ if(c.hideStart)st.cat=c.from;
+ if(reduce){st.trail=pts;if(c.move)st.cat=c.to;render();return}
+ let i=0;render();
+ const tick=()=>{if(!st.done||st.cur!==c)return;st.trail=pts.slice(0,i+1);if(c.move)st.cat=pts[i];drawBoard();i++;if(i<pts.length)setTimeout(tick,170)};
+ tick();
+}
+
+function answer(p){
+ const c=st.cur;if(st.done)return;
+ if(eq(p,c.ans)){if(st.tries===0)st.score[st.stage]++;st.fb='';finish(true);return}
+ st.tries++;st.wrong.push(p);
+ if(st.tries>=2){finish(false);return}
+ st.fbk='ng';st.fb='<b>ちがうよ。もういちど！</b> '+hint();render();
+}
+
+function next(){
+ st.fb='';st.fbk='';
+ if(st.q+1>=QN){st.clear=true;render();return}
+ st.q++;gen();render();
+}
+function goStage(s){st.stage=s;st.q=0;st.score[s]=0;st.clear=false;st.fb='';st.fbk='';st.prevD=null;st.cur=null;gen();render()}
+
+function start(data){
+ document.getElementById('ver').textContent='ざひょう たんけん '+APP_VERSION;
+ $('ylab').innerHTML=Array.from({length:11},(_,i)=>`<span class="lab${N-i===0?' z':''}">${sg(N-i)}</span>`).join('');
+ $('xlab').innerHTML=Array.from({length:11},(_,i)=>`<span class="lab${i-N===0?' z':''}">${sg(i-N)}</span>`).join('');
+ $('legend').innerHTML=`<span>${STAR}原点（うごかない）</span><span>${FLAG}始点（スタート）</span><span>${CAT}ねこ</span><span>${CHEST}たから</span><span><b style="color:var(--coral)">X</b>＝よこじく</span><span><b style="color:var(--coral)">Y</b>＝たてじく</span>`;
+ if(data&&Array.isArray(data.score)&&data.score.length===4)st.score=data.score.map(n=>Math.max(0,Math.min(QN,Number(n)||0)));
+ const s=data&&Number.isInteger(data.stage)&&data.stage>=0&&data.stage<4?data.stage:0;
+ st.stage=s;gen();render();
+}
+
+$('board').addEventListener('click',e=>{const b=e.target.closest('.cell');if(!b||st.cur.type!=='tap'||st.done)return;answer([+b.dataset.x,+b.dataset.y])});
+$('panel').addEventListener('click',e=>{
+ const o=e.target.closest('.opt');if(o&&!o.disabled){answer(st.cur.opts[+o.dataset.i]);return}
+ if(e.target.closest('#next'))next();
+ if(e.target.closest('#nextStage'))goStage(st.stage+1);
+ if(e.target.closest('#again'))goStage(st.stage);
+});
+let armT=null;
+function resetAll(){st.armed=false;clearTimeout(armT);st.score=[0,0,0,0];goStage(0)}
+$('tabs').addEventListener('click',e=>{
+ if(e.target.closest('#reset')){
+  if(st.armed){resetAll();return}
+  st.armed=true;drawTop();clearTimeout(armT);armT=setTimeout(()=>{st.armed=false;drawTop()},3000);return;
+ }
+ const t=e.target.closest('.tab');if(t)goStage(+t.dataset.s)});
+
+window.claude?.hot?.snapshot?.(()=>({stage:st.stage,score:st.score}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
