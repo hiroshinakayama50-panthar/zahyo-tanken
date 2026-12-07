@@ -16,12 +16,12 @@
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE occasion: a children's treasure-map game, bright and friendly
-   IDEA a printed treasure map on grid paper with a star as the fixed landmark
-   PICTURE the 11x11 map board itself, star origin, flag start, cat and chest sprites
-   COLOUR sea blue band, sand paper board, coral trail, sun-yellow star
+   IDEA a printed treasure map on grid paper; in 3D the map becomes floors of a tower reached by an elevator
+   PICTURE the 11x11 map board, an elevator for Z, and a small stacked-floor drawing that shows where Z is
+   COLOUR sea blue band, sand paper board, coral trail, sun-yellow star, violet for Z
    TYPE M PLUS Rounded 1c for everything
    LAYOUT laptop: board left, question card right; phone: question card, then board */
-:root{color-scheme:light dark;--bg:light-dark(#e6f2ff,#0a1624);--sea:light-dark(#1d78cc,#0f3256);--paper:light-dark(#fff5d9,#1c2b3c);--line:light-dark(#dcc48a,#33475e);--axis:light-dark(#f6dc8a,#3b3f2c);--ink:light-dark(#18283a,#eef3fa);--muted:light-dark(#4f6075,#a9b8c9);--card:light-dark(#ffffff,#132233);--coral:#ff5a3c;--ok:light-dark(#178a4a,#52d48f);--okbg:light-dark(#e3f7ea,#12351f);--ngbg:light-dark(#ffe9e3,#3a1a14)}
+:root{color-scheme:light dark;--bg:light-dark(#e6f2ff,#0a1624);--sea:light-dark(#1d78cc,#0f3256);--paper:light-dark(#fff5d9,#1c2b3c);--line:light-dark(#dcc48a,#33475e);--axis:light-dark(#f6dc8a,#3b3f2c);--ink:light-dark(#18283a,#eef3fa);--muted:light-dark(#4f6075,#a9b8c9);--card:light-dark(#ffffff,#132233);--coral:#ff5a3c;--zc:light-dark(#7a3fd1,#b994ff);--zbg:light-dark(#efe6ff,#2a1f45);--ok:light-dark(#178a4a,#52d48f);--okbg:light-dark(#e3f7ea,#12351f);--ngbg:light-dark(#ffe9e3,#3a1a14)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -36,26 +36,42 @@ rt{font-size:11px}
 .top{background:var(--sea);color:#fff;padding:18px max(4vw,16px) 14px}
 .top h1{margin:0;font-size:clamp(28px,6vw,40px);line-height:1.05;font-weight:800;letter-spacing:-.01em}
 .top p{margin:6px 0 12px;font-size:15px;color:#e4f1ff}
+.modes{display:inline-flex;border:2px solid #fff;border-radius:22px;overflow:hidden;margin:0 0 10px}
+.mode{min-height:40px;padding:4px 16px;border:0;background:transparent;color:#fff;cursor:pointer;font-size:15px;font-weight:800}
+.mode[aria-pressed=true]{background:#fff;color:#0f4f8f}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .tab{min-height:44px;padding:6px 14px;border-radius:22px;border:2px solid #ffffff88;background:transparent;color:#fff;cursor:pointer;font-size:15px}
 .tab[aria-current=true]{background:#fff;color:#0f4f8f;border-color:#fff;font-weight:800}
-.tab:focus-visible,.cell:focus-visible,.btn:focus-visible,.opt:focus-visible{outline:3px solid #ffc21a;outline-offset:2px}
+.tab:focus-visible,.cell:focus-visible,.btn:focus-visible,.opt:focus-visible,.mode:focus-visible,.ev:focus-visible{outline:3px solid #ffc21a;outline-offset:2px}
 .stars{margin-left:auto;font-size:16px;font-weight:800;white-space:nowrap;display:flex;align-items:center;gap:4px}
 .stars svg{width:24px;height:24px}
+.reset{min-height:44px;padding:6px 14px;border-radius:22px;border:2px solid #ffc21a;background:#ffc21a;color:#3a2600;cursor:pointer;font-size:15px;font-weight:800;white-space:nowrap}
+.reset.warn{background:var(--coral);border-color:var(--coral);color:#fff}
+.reset:focus-visible{outline:3px solid #fff;outline-offset:2px}
 </style>
 <header class="top">
 <h1>ざひょう たんけん</h1>
-<p>ほし（<ruby>原点<rt>げんてん</rt></ruby>）は ずっと うごかない めじるし。はた（<ruby>始点<rt>してん</rt></ruby>）は スタートする ばしょ。</p>
+<p id="lead"></p>
+<div class="modes" role="group" aria-label="モード"><button class="mode" data-m="2d" aria-pressed="true">X・Y</button><button class="mode" data-m="3d" aria-pressed="false">X・Y・Z</button></div>
 <div class="tabs" id="tabs"></div>
 </header>
 
 <style>
-.play{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);padding:clamp(16px,3vw,32px) max(4vw,16px);max-width:1100px;margin:0 auto;align-items:start}
-.bwrap{display:grid;grid-template-columns:26px minmax(0,1fr) 24px;grid-template-rows:26px auto 24px;width:min(100%,520px);margin:0 auto}
+.play{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);padding:clamp(16px,3vw,32px) max(4vw,16px);max-width:1120px;margin:0 auto;align-items:start}
+.mapbox{display:flex;gap:10px;justify-content:center;align-items:center}
+.elev{display:flex;flex-direction:column;gap:6px;align-items:stretch;flex:none;width:64px}
+.elev[hidden]{display:none}
+.elev .cap{font-size:13px;color:var(--zc);font-weight:800;text-align:center;line-height:1.3}
+.ev{min-height:48px;border-radius:10px;border:2px solid var(--zc);background:var(--card);cursor:pointer;font-weight:800;font-size:17px;line-height:1.1;color:var(--zc);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 2px;white-space:nowrap}
+.ev .ic{display:flex;gap:1px;min-height:0}
+.ev .ic:empty{display:none}
+.ev[aria-pressed=true]{background:var(--zc);color:#fff}
+.ev svg{width:13px;height:13px;flex:none}
+.bcol{flex:1;max-width:520px}
+.floor{font-size:15px;font-weight:800;color:var(--zc);text-align:center;margin:0 0 4px;background:var(--zbg);border-radius:8px;padding:2px 8px}
+.floor[hidden]{display:none}
+.bwrap{display:grid;grid-template-columns:26px minmax(0,1fr) 24px;grid-template-rows:26px auto 24px;width:100%}
 .axn{display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:var(--coral)}
-.reset{min-height:44px;padding:6px 14px;border-radius:22px;border:2px solid #ffc21a;background:#ffc21a;color:#3a2600;cursor:pointer;font-size:15px;font-weight:800;white-space:nowrap}
-.reset.warn{background:var(--coral);border-color:var(--coral);color:#fff}
-.reset:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .ylab{display:grid;grid-template-rows:repeat(11,1fr);padding:2px 0}
 .xlab{display:grid;grid-template-columns:repeat(11,1fr);padding:0 2px}
 .lab{display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -65,17 +81,27 @@ rt{font-size:11px}
 .cell.can{cursor:pointer}
 .cell.can:hover{background:color-mix(in srgb,var(--sea) 18%,var(--paper))}
 .cell.ax{background:var(--axis)}
+.cell.zx{box-shadow:inset 0 0 0 2px var(--zc)}
 .cell.tr{background:color-mix(in srgb,var(--coral) 40%,var(--paper))}
 .cell.good{box-shadow:inset 0 0 0 3px var(--ok)}
 .cell svg{position:absolute;left:8%;top:8%;width:84%;height:84%;pointer-events:none}
 .cell svg.mini{left:1%;top:1%;width:48%;height:48%}
 .cell .x{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--coral);font-weight:800;font-size:clamp(16px,4vw,24px)}
+.iso{margin:14px auto 0;max-width:300px;text-align:center}
+.iso[hidden]{display:none}
+.iso svg{width:100%;height:auto;display:block}
+.iso p{margin:2px 0 0;font-size:13px;color:var(--muted)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin-top:10px;font-size:14px;color:var(--muted)}
 .legend span{display:flex;align-items:center;gap:4px}
 .legend svg{width:22px;height:22px}
+@media(max-width:420px){.elev{width:52px}}
 </style>
 <main class="play">
 <section aria-label="ちず">
+<div class="mapbox">
+<div class="elev" id="elev" hidden></div>
+<div class="bcol">
+<p class="floor" id="floor" hidden></p>
 <div class="bwrap">
 <div class="axn" aria-label="たてじく Y">Y</div><div></div><div></div>
 <div class="ylab" id="ylab"></div>
@@ -85,6 +111,9 @@ rt{font-size:11px}
 <div class="xlab" id="xlab"></div>
 <div class="axn" aria-label="よこじく X">X</div>
 </div>
+</div>
+</div>
+<div class="iso" id="iso" hidden><svg id="isosvg" viewBox="0 0 210 206" role="img" aria-label="フロアを かさねた ず"></svg><p>フロアを かさねると、Z（たかさ）の じくが できるよ</p></div>
 <div class="legend" id="legend"></div>
 </section>
 
@@ -92,13 +121,15 @@ rt{font-size:11px}
 .card{background:var(--card);border-radius:16px;padding:clamp(16px,2.5vw,24px);border:2px solid color-mix(in srgb,var(--sea) 25%,transparent)}
 .qno{font-size:14px;color:var(--muted);margin:0 0 4px}
 .prompt{font-size:18px;line-height:1.55;margin:0 0 12px}
-.big{display:block;font-size:clamp(32px,7vw,44px);font-weight:800;line-height:1.1;margin:6px 0;color:var(--sea);white-space:nowrap}
+.big{display:block;font-size:clamp(30px,6.5vw,42px);font-weight:800;line-height:1.1;margin:6px 0;color:var(--sea);white-space:nowrap}
 :root[data-theme=dark] .big{color:#7cc0ff}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .big{color:#7cc0ff}}
+.zv{color:var(--zc)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
 .chip{background:color-mix(in srgb,var(--coral) 16%,var(--card));border:2px solid var(--coral);border-radius:10px;padding:4px 12px;font-weight:800;font-size:17px;white-space:nowrap}
+.chip.zz{background:var(--zbg);border-color:var(--zc);color:var(--zc)}
 .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 12px}
-.opt{min-height:56px;border-radius:12px;border:2px solid var(--sea);background:var(--card);font-size:22px;font-weight:800;cursor:pointer;white-space:nowrap}
+.opt{min-height:56px;border-radius:12px;border:2px solid var(--sea);background:var(--card);font-size:clamp(17px,3.6vw,22px);font-weight:800;cursor:pointer;white-space:nowrap;padding:0 4px}
 .opt:hover{background:color-mix(in srgb,var(--sea) 12%,var(--card))}
 .opt:disabled{opacity:.4;cursor:default;text-decoration:line-through}
 .opt.right{background:var(--okbg);border-color:var(--ok);opacity:1;text-decoration:none}
@@ -125,171 +156,236 @@ rt{font-size:11px}
 
 <script>
 {
+const APP_VERSION='v1.1';   // GitHubでリリースするごとに繰り上げる
 const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill="#ffc21a" stroke="#a87300" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 const CAT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 5 3l4.5 3.5h5L19 3l1 6c1.2 1.6 1.6 3.3 1.6 5 0 4.4-4.3 7.5-9.6 7.5S2.4 18.4 2.4 14c0-1.7.4-3.4 1.6-5z" fill="#ff8a3d" stroke="#7a330a" stroke-width="1"/><path d="M6 6.5 6.5 4.6 8 5.8zM18 6.5l-.5-1.9L16 5.8z" fill="#ffc6a0"/><circle cx="9" cy="13" r="1.4" fill="#2a1a10"/><circle cx="15" cy="13" r="1.4" fill="#2a1a10"/><path d="M11 15.4h2l-1 1z" fill="#c2185b"/><path d="M9.6 17.8c1.4.8 3.4.8 4.8 0" stroke="#2a1a10" stroke-width=".9" fill="none" stroke-linecap="round"/></svg>';
 const FLAG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v19" stroke="#444" stroke-width="2" stroke-linecap="round"/><path d="M7 4h12l-3.2 4L19 12H7z" fill="#22b35e" stroke="#0f6b36" stroke-width="1"/></svg>';
 const CHEST='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10" width="18" height="10" rx="1.5" fill="#b8692e" stroke="#5a2e0e"/><path d="M3 10c0-4 3-6 9-6s9 2 9 6z" fill="#de8f45" stroke="#5a2e0e"/><rect x="3" y="9.4" width="18" height="2.2" fill="#ffc21a"/><rect x="10.5" y="11" width="3" height="4" rx=".6" fill="#ffc21a" stroke="#7a5200" stroke-width=".6"/></svg>';
-const STAGES=[
- {name:'1 どこに いる？',sub:'ほしから かぞえて ねこの ざひょうを えらぼう'},
- {name:'2 ざひょうへ いこう',sub:'ざひょうの マスを タップしよう'},
- {name:'3 はたから すすもう',sub:'はた（始点）から めいれいどおりに すすもう'},
- {name:'4 はたは どこ？',sub:'たからに つく 始点を さがそう'}];
-const APP_VERSION='v1.0';   // GitHubでリリースするごとに繰り上げる
-const QN=5,N=5;
+const STAGES=[{name:'1 どこに いる？'},{name:'2 ざひょうへ いこう'},{name:'3 はたから すすもう'},{name:'4 はたは どこ？'}];
+const LEAD={
+ '2d':'ほし（<ruby>原点<rt>げんてん</rt></ruby>）は ずっと うごかない めじるし。はた（<ruby>始点<rt>してん</rt></ruby>）は スタートする ばしょ。',
+ '3d':'こんどは たてものの なか。Z は たかさ（フロアの ばんごう）。ほしは Z＝0 の フロアの まんなかに あるよ。'};
+const QN=5,N=5,ZMIN=-1,ZMAX=3;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const st={stage:0,q:0,score:[0,0,0,0],cur:null,done:false,tries:0,prevD:null,wrong:[],trail:[],cat:null,clear:false};
+const st={mode:'2d',stage:0,q:0,scores:{'2d':[0,0,0,0],'3d':[0,0,0,0]},cur:null,done:false,tries:0,prevD:null,wrong:[],trail:[],cat:null,clear:false,floor:0,fb:'',fbk:'',armed:false};
 const $=id=>document.getElementById(id);
+const is3=()=>st.mode==='3d';
 const r=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const sg=n=>n<0?'−'+(-n):String(n);
-const fmt=(p)=>'('+sg(p[0])+', '+sg(p[1])+')';
-const inR=(p,lo=-N)=>p[0]>=lo&&p[0]<=N&&p[1]>=lo&&p[1]<=N;
-const eq=(a,b)=>a&&b&&a[0]===b[0]&&a[1]===b[1];
-const dirs=(x,y,verb)=>{const a=[];if(x>0)a.push('みぎ'+verb+x);if(x<0)a.push('ひだり'+verb+(-x));if(y>0)a.push('うえ'+verb+y);if(y<0)a.push('した'+verb+(-y));return a};
-const dirText=p=>dirs(p[0],p[1],'に ').join('、')||'おなじ ところ';
+const fmt=p=>'('+sg(p[0])+', '+sg(p[1])+(is3()?', <span class="zv">'+sg(p[2])+'</span>':'')+')';
+const fmtT=p=>'('+sg(p[0])+', '+sg(p[1])+(is3()?', '+sg(p[2]):'')+')';
+const inR=(p,lo=-N)=>p[0]>=lo&&p[0]<=N&&p[1]>=lo&&p[1]<=N&&p[2]>=(lo===0?0:ZMIN)&&p[2]<=ZMAX&&(is3()||p[2]===0);
+const eq=(a,b)=>!!a&&!!b&&a[0]===b[0]&&a[1]===b[1]&&a[2]===b[2];
+const add=(a,d)=>[a[0]+d[0],a[1]+d[1],a[2]+d[2]];
+const sub=(a,d)=>[a[0]-d[0],a[1]-d[1],a[2]-d[2]];
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=r(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
-const genD=()=>{let d;do{d=[r(-3,3),r(-3,3)]}while(Math.abs(d[0])+Math.abs(d[1])<2);return d};
+function posText(p){const a=[];if(p[0]>0)a.push('みぎに '+p[0]);if(p[0]<0)a.push('ひだりに '+(-p[0]));if(p[1]>0)a.push('うえに '+p[1]);if(p[1]<0)a.push('したに '+(-p[1]));if(p[2]>0)a.push(p[2]+'フロア うえ');if(p[2]<0)a.push(-p[2]+'フロア した');return a.join('、')||'おなじ ところ'}
+function moves(d){const a=[];if(d[0]>0)a.push(['みぎへ '+d[0]]);if(d[0]<0)a.push(['ひだりへ '+(-d[0])]);if(d[1]>0)a.push(['うえへ '+d[1]]);if(d[1]<0)a.push(['したへ '+(-d[1])]);if(d[2]>0)a.push([d[2]+'フロア あがる','zz']);if(d[2]<0)a.push([-d[2]+'フロア さがる','zz']);return a}
+const moveText=d=>moves(d).map(m=>m[0]).join('、');
+function genD(){let d;do{d=is3()?[r(-3,3),r(-3,3),r(-2,2)]:[r(-3,3),r(-3,3),0]}while(is3()?(d[2]===0||Math.abs(d[0])+Math.abs(d[1])<1):Math.abs(d[0])+Math.abs(d[1])<2);return d}
+const rz=(lo,hi)=>is3()?r(lo,hi):0;
 
 function gen(){
- const s=st.stage,q=st.q;st.done=false;st.tries=0;st.wrong=[];st.trail=[];
+ const s=st.stage,q=st.q;st.done=false;st.tries=0;st.wrong=[];st.trail=[];st.fb='';st.fbk='';
  if(s===0){
-  let p;do{p=[r(0,5),r(0,5)]}while(p[0]+p[1]===0);
-  const cand=[[p[1],p[0]],[p[0]+1,p[1]],[p[0]-1,p[1]],[p[0],p[1]+1],[p[0],p[1]-1],[p[0]+1,p[1]+1]].filter(c=>inR(c,0)&&!eq(c,p));
-  const pick=[];for(const c of cand){if(!pick.some(x=>eq(x,c)))pick.push(c);if(pick.length===1&&!eq(cand[0],[p[1],p[0]]))break}
-  const rest=shuffle(cand.filter(c=>!pick.some(x=>eq(x,c))));
-  while(pick.length<2&&rest.length)pick.push(rest.shift());
-  st.cur={type:'pick',ans:p,from:[0,0],to:p,opts:shuffle([p,...pick.slice(0,2)]),catAt:p,move:false};
-  st.cat=p;
+  let p;do{p=[r(0,5),r(0,5),rz(0,ZMAX)]}while(p[0]+p[1]+p[2]===0);
+  const ok=c=>inR(c,0)&&!eq(c,p);
+  const sw=[p[1],p[0],p[2]];
+  const zv=shuffle([[p[0],p[1],p[2]+1],[p[0],p[1],p[2]-1]]);
+  const oth=shuffle([[p[0]+1,p[1],p[2]],[p[0]-1,p[1],p[2]],[p[0],p[1]+1,p[2]],[p[0],p[1]-1,p[2]],[p[0]+1,p[1]+1,p[2]]]);
+  const order=is3()?[...zv,sw,...oth]:[sw,...oth];
+  const picks=[];for(const c of order){if(ok(c)&&!picks.some(x=>eq(x,c)))picks.push(c);if(picks.length===2)break}
+  st.cur={type:'pick',ans:p,from:[0,0,0],to:p,opts:shuffle([p,...picks]),move:false};
+  st.cat=p;st.floor=p[2];
  }else if(s===1){
-  let t;do{t=q<2?[r(1,5),r(1,5)]:[r(-5,5),r(-5,5)]}while(q>=2&&t[0]>=0&&t[1]>=0||eq(t,[0,0]));
-  st.cur={type:'tap',ans:t,from:[0,0],to:t,move:true};st.cat=[0,0];
+  let t;do{t=q<2?[r(1,5),r(1,5),rz(1,ZMAX)]:[r(-5,5),r(-5,5),rz(ZMIN,ZMAX)]}while(eq(t,[0,0,0])||(q>=2&&t[0]>=0&&t[1]>=0&&t[2]>=0));
+  st.cur={type:'tap',ans:t,from:[0,0,0],to:t,move:true};st.cat=[0,0,0];st.floor=0;
  }else if(s===2){
   const d=(q===1&&st.prevD)?st.prevD:genD();st.prevD=d;
-  let a;do{a=[r(-5,5),r(-5,5)]}while(!inR([a[0]+d[0],a[1]+d[1]])||eq(a,[0,0])||(q===1&&st.cur&&eq(a,st.cur.start)));
-  const e=[a[0]+d[0],a[1]+d[1]];
-  st.cur={type:'tap',ans:e,start:a,d,from:a,to:e,move:true};st.cat=a;
+  const prev=st.cur&&st.cur.start;let a;
+  do{a=[r(-5,5),r(-5,5),rz(ZMIN,ZMAX)]}while(!inR(add(a,d))||eq(a,[0,0,0])||(q===1&&eq(a,prev)));
+  st.cur={type:'tap',ans:add(a,d),start:a,d,from:a,to:add(a,d),move:true};st.cat=a;st.floor=a[2];
  }else{
-  const d=genD();let g,a;do{g=[r(-5,5),r(-5,5)];a=[g[0]-d[0],g[1]-d[1]]}while(!inR(a)||eq(a,[0,0])||eq(g,[0,0]));
-  st.cur={type:'tap',ans:a,goal:g,d,from:a,to:g,move:true,hideStart:true};st.cat=null;
+  const d=genD();let g,a;
+  do{g=[r(-5,5),r(-5,5),rz(ZMIN,ZMAX)];a=sub(g,d)}while(!inR(a)||eq(a,[0,0,0])||eq(g,[0,0,0]));
+  st.cur={type:'tap',ans:a,goal:g,d,from:a,to:g,move:true,hideStart:true};st.cat=null;st.floor=g[2];
  }
 }
 
-function path(a,b){const out=[a.slice()];let x=a[0],y=a[1];while(x!==b[0]){x+=Math.sign(b[0]-x);out.push([x,y])}while(y!==b[1]){y+=Math.sign(b[1]-y);out.push([x,y])}return out}
+function path(a,b){const out=[a.slice()];let p=a.slice();for(const k of [0,1,2]){while(p[k]!==b[k]){p=p.slice();p[k]+=Math.sign(b[k]-p[k]);out.push(p)}}return out}
+
+function marksAt(p){
+ const c=st.cur,m=[];
+ if(eq(p,[0,0,0]))m.push(STAR);
+ if(c.start&&eq(c.start,p))m.push(FLAG);
+ if(c.hideStart&&st.done&&eq(c.ans,p))m.push(FLAG);
+ if(c.goal&&eq(c.goal,p))m.push(CHEST);
+ return m;
+}
 
 function drawBoard(){
- const c=st.cur,can=c&&c.type==='tap'&&!st.done;let h='';
+ const c=st.cur,can=c.type==='tap'&&!st.done,z=st.floor;let h='';
  for(let y=N;y>=-N;y--)for(let x=-N;x<=N;x++){
-  const p=[x,y],cls=['cell'];
-  if(x===0||y===0)cls.push('ax');
+  const p=[x,y,z],cls=['cell'];
+  if(z===0&&(x===0||y===0))cls.push('ax');
+  if(z!==0&&x===0&&y===0)cls.push('zx');
   if(st.trail.some(t=>eq(t,p)))cls.push('tr');
   if(st.done&&eq(c.ans,p))cls.push('good');
   if(can)cls.push('can');
-  const showStart=c.start&&(!c.hideStart||st.done)||(c.hideStart&&st.done&&eq(c.ans,p));
-  const hasCat=st.cat&&eq(st.cat,p);
-  let marks=[];
-  if(x===0&&y===0)marks.push(STAR);
-  if(c.start&&eq(c.start,p))marks.push(FLAG);
-  if(c.hideStart&&st.done&&eq(c.ans,p))marks.push(FLAG);
-  if(c.goal&&eq(c.goal,p))marks.push(CHEST);
+  const marks=marksAt(p),hasCat=st.cat&&eq(st.cat,p);
   let inner=hasCat?marks.map(m=>m.replace('<svg ','<svg class="mini" ')).join('')+CAT:marks.join('');
   if(st.wrong.some(w=>eq(w,p)))inner+='<span class="x" aria-hidden="true">×</span>';
-  h+=`<button class="${cls.join(' ')}" data-x="${x}" data-y="${y}" aria-label="${fmt(p)}" ${can?'':'tabindex="-1"'}>${inner}</button>`;
+  h+=`<button class="${cls.join(' ')}" data-x="${x}" data-y="${y}" aria-label="${fmtT(p)}" ${can?'':'tabindex="-1"'}>${inner}</button>`;
  }
  $('board').innerHTML=h;
+ $('floor').hidden=!is3();
+ $('floor').textContent='いまの フロア：Z ＝ '+sg(z)+(z===0?'（ほし）':'');
+}
+
+function known(z){
+ const c=st.cur,a=[];
+ if(z===0)a.push(STAR);
+ if(c.start&&c.start[2]===z)a.push(FLAG);
+ if(c.goal&&c.goal[2]===z)a.push(CHEST);
+ if(st.cat&&st.cat[2]===z&&st.stage!==0)a.push(CAT);
+ return a.join('');
+}
+function drawElev(){
+ const e=$('elev');e.hidden=!is3();if(!is3()){e.innerHTML='';return}
+ let h='<span class="cap">Z<br>フロア</span>';
+ for(let z=ZMAX;z>=ZMIN;z--)h+=`<button class="ev" data-z="${z}" aria-pressed="${z===st.floor}" aria-label="Z ${sg(z)} の フロア"><span>${sg(z)}</span><span class="ic">${known(z)}</span></button>`;
+ e.innerHTML=h;
+}
+
+function drawIso(){
+ const box=$('iso');box.hidden=!is3();if(!is3())return;
+ const c=st.cur,A=9,DX=5,DY=3.5,H=36,CX=119,CY=140;
+ const P=(x,y,z)=>[CX+x*A+y*DX,CY-y*DY-z*H];
+ const pt=(x,y,z)=>P(x,y,z).map(v=>v.toFixed(1)).join(',');
+ let s='';
+ const [zx0,zy0]=P(0,0,ZMIN),[zx1,zy1]=P(0,0,ZMAX);
+ s+=`<line x1="${zx0}" y1="${zy0+10}" x2="${zx1}" y2="${zy1-14}" stroke="var(--zc)" stroke-width="2" stroke-dasharray="4 3"/><text x="${zx1+6}" y="${zy1-6}" font-size="13" font-weight="800" fill="var(--zc)">Z</text>`;
+ for(let z=ZMIN;z<=ZMAX;z++){
+  const on=z===st.floor;const E=5.5;
+  s+=`<polygon data-z="${z}" points="${pt(-E,-E,z)} ${pt(E,-E,z)} ${pt(E,E,z)} ${pt(-E,E,z)}" fill="${on?'var(--zbg)':'var(--paper)'}" fill-opacity="${on?.95:.6}" stroke="${on?'var(--zc)':'var(--line)'}" stroke-width="${on?2:1}" style="cursor:pointer"/>`;
+  const [lx,ly]=P(-E,-E,z);
+  s+=`<text x="${lx-6}" y="${ly+4}" font-size="12" font-weight="800" text-anchor="end" fill="${on?'var(--zc)':'var(--muted)'}">Z ${sg(z)}</text>`;
+  if(z===0){s+=`<line x1="${P(-E,0,0)[0]}" y1="${P(-E,0,0)[1]}" x2="${P(E,0,0)[0]}" y2="${P(E,0,0)[1]}" stroke="var(--axis)" stroke-width="2"/><line x1="${P(0,-E,0)[0]}" y1="${P(0,-E,0)[1]}" x2="${P(0,E,0)[0]}" y2="${P(0,E,0)[1]}" stroke="var(--axis)" stroke-width="2"/>`}
+  for(const t of st.trail)if(t[2]===z){const [x,y]=P(t[0],t[1],z);s+=`<circle cx="${x}" cy="${y}" r="2.6" fill="var(--coral)"/>`}
+  const dot=(p,col,rad)=>{if(!p||p[2]!==z)return'';const [x,y]=P(p[0],p[1],z);return `<circle cx="${x}" cy="${y}" r="${rad}" fill="${col}" stroke="#00000055" stroke-width="1"/>`};
+  if(z===0){const [x,y]=P(0,0,0);s+=`<path d="M${x} ${y-7}l2 4.5 5 .5-3.8 3.3 1.2 5L${x} ${y+3.6}l-4.4 2.6 1.2-5L${x-7} ${y-2}l5-.5z" fill="#ffc21a" stroke="#a87300" stroke-width=".8"/>`}
+  s+=dot(c.start,'#22b35e',4.5);
+  if(c.hideStart&&st.done)s+=dot(c.ans,'#22b35e',4.5);
+  s+=dot(c.goal,'#b8692e',4.5);
+  s+=dot(st.cat,'#ff8a3d',5);
+  if(st.done&&c.ans[2]===z){const [x,y]=P(c.ans[0],c.ans[1],z);s+=`<circle cx="${x}" cy="${y}" r="8" fill="none" stroke="var(--ok)" stroke-width="2"/>`}
+ }
+ $('isosvg').innerHTML=s;
 }
 
 function drawPanel(){
- const c=st.cur,s=st.stage,P=$('panel');
+ const c=st.cur,s=st.stage,P=$('panel'),sc=st.scores[st.mode];
  if(st.clear){
-  const n=st.score[s];
-  P.innerHTML=`<div class="clear"><p class="qno">${STAGES[s].name}</p><p class="prompt" style="font-size:24px;font-weight:800;margin:0">ステージ クリア！</p>
+  const n=sc[s];
+  P.innerHTML=`<div class="clear"><p class="qno">${is3()?'X・Y・Z ':''}${STAGES[s].name}</p><p class="prompt" style="font-size:24px;font-weight:800;margin:0">ステージ クリア！</p>
   <div class="sbig">${Array.from({length:QN},(_,i)=>STAR.replace('<svg ',i<n?'<svg ':'<svg class="off" ')).join('')}</div>
   <p class="prompt">${n===QN?'ぜんぶ 1かいで せいかい！すごい！':n>=3?'よく できました！':'もういちど やると もっと わかるよ'}</p>
-  <div class="row" style="justify-content:center">${s<3?'<button class="btn" id="nextStage">つぎの ステージへ</button>':''}<button class="btn sub" id="again">もういちど</button></div></div>`;
+  <div class="row" style="justify-content:center">${s<3?'<button class="btn" id="nextStage">つぎの ステージへ</button>':(!is3()?'<button class="btn" id="to3d">X・Y・Z に ちょうせん</button>':'')}<button class="btn sub" id="again">もういちど</button></div></div>`;
   return;
  }
- let q='';
- if(s===0)q=`ねこは どこに いる？<br>ほしから <b>よこ（X）</b>、それから <b>たて（Y）</b> に かぞえてね。`;
- if(s===1)q=`この ざひょうの マスを タップしよう。<span class="big">${fmt(c.ans)}</span><span style="font-size:15px;color:var(--muted)">（X, Y）の じゅんばんだよ</span>`;
+ const z3=is3();let q='';
+ if(s===0)q=z3?'ねこは どこに いる？<br>よこ（X）、たて（Y）を かぞえて、<span class="zv">たかさ（Z）</span>は いま見ている フロアの ばんごうだよ。':'ねこは どこに いる？<br>ほしから <b>よこ（X）</b>、それから <b>たて（Y）</b> に かぞえてね。';
+ if(s===1)q=`この ざひょうの マスを タップしよう。<span class="big">${fmt(c.ans)}</span><span style="font-size:15px;color:var(--muted)">（X, Y${z3?', Z':''}）の じゅんばんだよ</span>`+(z3?'<br><span class="zv">まず エレベーターで Z の フロアへ いこう。</span>':'');
  if(s===2)q=`はた（始点）は <b>${fmt(c.start)}</b>。<br>めいれいの とおりに すすむと、ねこは どこに つく？`;
- if(s===3)q=`たからばこに つくには、はた（始点）を どこに おけば いい？`;
- const chips=c.d?`<div class="chips">${dirs(c.d[0],c.d[1],'へ ').map(t=>`<span class="chip">${t}</span>`).join('')}</div>`:'';
+ if(s===3)q='たからばこに つくには、はた（始点）を どこに おけば いい？';
+ const chips=c.d?`<div class="chips">${moves(c.d).map(m=>`<span class="chip ${m[1]||''}">${m[0]}</span>`).join('')}</div>`:'';
  const opts=c.type==='pick'?`<div class="opts">${c.opts.map((o,i)=>`<button class="opt${st.done&&eq(o,c.ans)?' right':''}" data-i="${i}" ${st.done||st.wrong.some(w=>eq(w,o))?'disabled':''}>${fmt(o)}</button>`).join('')}</div>`:'';
- P.innerHTML=`<p class="qno">${STAGES[s].name} ・ ${st.q+1} / ${QN}もんめ</p>
+ P.innerHTML=`<p class="qno">${z3?'X・Y・Z ':''}${STAGES[s].name} ・ ${st.q+1} / ${QN}もんめ</p>
  <p class="prompt">${q}</p>${chips}${opts}
- ${c.type==='tap'&&!st.done?'<p class="qno" style="margin-bottom:12px">ちずの マスを タップしてね</p>':''}
- <div class="fb ${st.fbk||''}" id="fb">${st.fb||''}</div>
+ ${c.type==='tap'&&!st.done?`<p class="qno" style="margin-bottom:12px">${z3?'フロアを えらんでから ':''}ちずの マスを タップしてね</p>`:''}
+ <div class="fb ${st.fbk}" id="fb">${st.fb}</div>
  ${st.done?'<div class="row"><button class="btn" id="next">'+(st.q+1<QN?'つぎへ':'けっかを みる')+'</button></div>':''}
  <div class="prog">${Array.from({length:QN},(_,i)=>`<i class="${i<st.q+(st.done?1:0)?'d':''}"></i>`).join('')}</div>`;
 }
 
 function drawTop(){
- const total=st.score.reduce((a,b)=>a+b,0);
+ const total=st.scores[st.mode].reduce((a,b)=>a+b,0);
+ $('lead').innerHTML=LEAD[st.mode];
+ document.querySelectorAll('.mode').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===st.mode)));
  $('tabs').innerHTML=STAGES.map((g,i)=>`<button class="tab" data-s="${i}" aria-current="${i===st.stage}">${g.name}</button>`).join('')+`<button class="reset${st.armed?' warn':''}" id="reset">${st.armed?'もういちど おすと リセット':'さいしょから'}</button><span class="stars">${STAR}<span>${total} / ${QN*4}</span></span>`;
 }
+function drawLegend(){
+ $('legend').innerHTML=`<span>${STAR}原点（うごかない）</span><span>${FLAG}始点（スタート）</span><span>${CAT}ねこ</span><span>${CHEST}たから</span><span><b style="color:var(--coral)">X</b>＝よこ</span><span><b style="color:var(--coral)">Y</b>＝たて</span>`+(is3()?'<span><b style="color:var(--zc)">Z</b>＝たかさ（フロア）</span>':'');
+}
+function drawMap(){drawBoard();drawElev();drawIso()}
+function render(){drawTop();drawLegend();drawMap();drawPanel()}
 
-function render(){drawTop();drawBoard();drawPanel()}
-
-function hint(){
+function hint(p){
  const c=st.cur,s=st.stage;
- if(s===0)return 'ほしから まず よこ（X）に なんマス？ つぎに たて（Y）に なんマス？';
+ if(is3()&&p&&p[2]!==c.ans[2]&&s>=1){
+  if(s===1)return `<b class="zv">フロアが ちがうよ。</b> Z は ${sg(c.ans[2])}。エレベーターで ${sg(c.ans[2])} を おしてね。`;
+  if(s===2)return `<b class="zv">フロアの うごきも わすれずに！</b> はたは Z＝${sg(c.start[2])}。そこから ${moves([0,0,c.d[2]])[0][0]} と どの フロア？`;
+  return `<b class="zv">フロアも ぎゃくに たどろう。</b> たからは Z＝${sg(c.goal[2])}。${c.d[2]>0?'あがった':'さがった'} ぶんを もどすと？`;
+ }
+ if(s===0)return is3()?'よこ（X）、たて（Y）を かぞえて、Z は エレベーターで ひかっている ばんごうだよ。':'ほしから まず よこ（X）に なんマス？ つぎに たて（Y）に なんマス？';
  if(s===1)return (c.ans[0]<0||c.ans[1]<0)?'マイナスは ほしより <b>ひだり</b> と <b>した</b> だよ。まず よこ（X）、それから たて（Y）。':'まず よこ（X）に かぞえて、それから たて（Y）だよ。';
  if(s===2)return '<b>はたから</b> かぞえてね。ほしからじゃ ないよ！';
- return 'たからから めいれいを <b>ぎゃく</b>に たどってみよう（みぎ↔ひだり、うえ↔した）。';
+ return 'たからから めいれいを <b>ぎゃく</b>に たどってみよう（みぎ↔ひだり、うえ↔した'+(is3()?'、あがる↔さがる':'')+'）。';
 }
 function explain(){
  const c=st.cur,s=st.stage;
- if(s===0)return `ほしから ${dirText(c.ans)}。だから <b>${fmt(c.ans)}</b>。`;
- if(s===1)return `<b>${fmt(c.ans)}</b> は、ほしから ${dirText(c.ans)} の ところ。`;
- if(s===2)return `はた ${fmt(c.start)} から ${dirs(c.d[0],c.d[1],'へ ').join('、')} すすむと <b>${fmt(c.ans)}</b>。`+(st.q===1?'<br>さっきと <b>おなじ めいれい</b>なのに、始点が ちがうから つく ばしょも ちがうね！':'');
- return `始点は <b>${fmt(c.ans)}</b>。そこから ${dirs(c.d[0],c.d[1],'へ ').join('、')} すすむと たからに とどくよ。`;
+ if(s===0)return `ほしから ${posText(c.ans)}。だから <b>${fmt(c.ans)}</b>。`;
+ if(s===1)return `<b>${fmt(c.ans)}</b> は、ほしから ${posText(c.ans)} の ところ。`;
+ if(s===2)return `はた ${fmt(c.start)} から ${moveText(c.d)} すすむと <b>${fmt(c.ans)}</b>。`+(st.q===1?'<br>さっきと <b>おなじ めいれい</b>なのに、始点が ちがうから つく ばしょも ちがうね！':'');
+ return `始点は <b>${fmt(c.ans)}</b>。そこから ${moveText(c.d)} すすむと たからに とどくよ。`;
 }
 
 function finish(ok){
- st.done=true;
- st.fbk=ok?'ok':'ng';
- st.fb=(ok?(st.tries===0?'<b>せいかい！</b> ':'<b>せいかい！</b> '):'<b>ざんねん。こたえは ここ。</b> ')+explain();
+ st.done=true;st.fbk=ok?'ok':'ng';
+ st.fb=(ok?'<b>せいかい！</b> ':'<b>ざんねん。こたえは ここ。</b> ')+explain();
  const c=st.cur,pts=path(c.from,c.to);
  if(c.hideStart)st.cat=c.from;
- if(reduce){st.trail=pts;if(c.move)st.cat=c.to;render();return}
- let i=0;render();
- const tick=()=>{if(!st.done||st.cur!==c)return;st.trail=pts.slice(0,i+1);if(c.move)st.cat=pts[i];drawBoard();i++;if(i<pts.length)setTimeout(tick,170)};
+ if(reduce){st.trail=pts;if(c.move)st.cat=c.to;st.floor=c.to[2];render();return}
+ let i=0;st.floor=pts[0][2];render();
+ const tick=()=>{if(!st.done||st.cur!==c)return;st.trail=pts.slice(0,i+1);if(c.move)st.cat=pts[i];st.floor=pts[i][2];drawMap();i++;if(i<pts.length)setTimeout(tick,170)};
  tick();
 }
-
 function answer(p){
  const c=st.cur;if(st.done)return;
- if(eq(p,c.ans)){if(st.tries===0)st.score[st.stage]++;st.fb='';finish(true);return}
+ if(eq(p,c.ans)){if(st.tries===0)st.scores[st.mode][st.stage]++;finish(true);return}
  st.tries++;st.wrong.push(p);
  if(st.tries>=2){finish(false);return}
- st.fbk='ng';st.fb='<b>ちがうよ。もういちど！</b> '+hint();render();
+ st.fbk='ng';st.fb='<b>ちがうよ。もういちど！</b> '+hint(p);render();
 }
+function next(){if(st.q+1>=QN){st.clear=true;render();return}st.q++;gen();render()}
+function goStage(s){st.stage=s;st.q=0;st.scores[st.mode][s]=0;st.clear=false;st.prevD=null;st.cur=null;gen();render()}
+function setMode(m){if(m!==st.mode){st.mode=m;goStage(0)}}
 
-function next(){
- st.fb='';st.fbk='';
- if(st.q+1>=QN){st.clear=true;render();return}
- st.q++;gen();render();
-}
-function goStage(s){st.stage=s;st.q=0;st.score[s]=0;st.clear=false;st.fb='';st.fbk='';st.prevD=null;st.cur=null;gen();render()}
+let armT=null;
+function resetAll(){st.armed=false;clearTimeout(armT);st.scores[st.mode]=[0,0,0,0];goStage(0)}
 
 function start(data){
- document.getElementById('ver').textContent='ざひょう たんけん '+APP_VERSION;
+ $('ver').textContent='ざひょう たんけん '+APP_VERSION;
  $('ylab').innerHTML=Array.from({length:11},(_,i)=>`<span class="lab${N-i===0?' z':''}">${sg(N-i)}</span>`).join('');
  $('xlab').innerHTML=Array.from({length:11},(_,i)=>`<span class="lab${i-N===0?' z':''}">${sg(i-N)}</span>`).join('');
- $('legend').innerHTML=`<span>${STAR}原点（うごかない）</span><span>${FLAG}始点（スタート）</span><span>${CAT}ねこ</span><span>${CHEST}たから</span><span><b style="color:var(--coral)">X</b>＝よこじく</span><span><b style="color:var(--coral)">Y</b>＝たてじく</span>`;
- if(data&&Array.isArray(data.score)&&data.score.length===4)st.score=data.score.map(n=>Math.max(0,Math.min(QN,Number(n)||0)));
- const s=data&&Number.isInteger(data.stage)&&data.stage>=0&&data.stage<4?data.stage:0;
- st.stage=s;gen();render();
+ const clamp=a=>Array.isArray(a)&&a.length===4?a.map(n=>Math.max(0,Math.min(QN,Number(n)||0))):[0,0,0,0];
+ if(data&&data.scores){st.scores['2d']=clamp(data.scores['2d']);st.scores['3d']=clamp(data.scores['3d'])}
+ if(data&&(data.mode==='3d'||data.mode==='2d'))st.mode=data.mode;
+ st.stage=data&&Number.isInteger(data.stage)&&data.stage>=0&&data.stage<4?data.stage:0;
+ gen();render();
 }
 
-$('board').addEventListener('click',e=>{const b=e.target.closest('.cell');if(!b||st.cur.type!=='tap'||st.done)return;answer([+b.dataset.x,+b.dataset.y])});
+$('board').addEventListener('click',e=>{const b=e.target.closest('.cell');if(!b||st.cur.type!=='tap'||st.done)return;answer([+b.dataset.x,+b.dataset.y,st.floor])});
+$('elev').addEventListener('click',e=>{const b=e.target.closest('.ev');if(!b)return;st.floor=+b.dataset.z;drawMap()});
+$('isosvg').addEventListener('click',e=>{const g=e.target.closest('[data-z]');if(!g)return;st.floor=+g.dataset.z;drawMap()});
 $('panel').addEventListener('click',e=>{
  const o=e.target.closest('.opt');if(o&&!o.disabled){answer(st.cur.opts[+o.dataset.i]);return}
  if(e.target.closest('#next'))next();
  if(e.target.closest('#nextStage'))goStage(st.stage+1);
  if(e.target.closest('#again'))goStage(st.stage);
+ if(e.target.closest('#to3d'))setMode('3d');
 });
-let armT=null;
-function resetAll(){st.armed=false;clearTimeout(armT);st.score=[0,0,0,0];goStage(0)}
+document.querySelector('.modes').addEventListener('click',e=>{const b=e.target.closest('.mode');if(b)setMode(b.dataset.m)});
 $('tabs').addEventListener('click',e=>{
  if(e.target.closest('#reset')){
   if(st.armed){resetAll();return}
@@ -297,7 +393,7 @@ $('tabs').addEventListener('click',e=>{
  }
  const t=e.target.closest('.tab');if(t)goStage(+t.dataset.s)});
 
-window.claude?.hot?.snapshot?.(()=>({stage:st.stage,score:st.score}));
+window.claude?.hot?.snapshot?.(()=>({mode:st.mode,stage:st.stage,scores:st.scores}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
